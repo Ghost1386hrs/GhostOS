@@ -1,6 +1,8 @@
 package com.ghostos.app
 
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -191,11 +193,12 @@ private fun HomePage(onNavigate: (Page) -> Unit) {
 
 @Composable
 private fun ModuleCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val cardScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "module-press")
     Surface(
-        onClick = onClick, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
+        onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .16f)),
         modifier = Modifier.fillMaxWidth().height(116.dp).scale(cardScale)
     ) {
@@ -405,9 +408,10 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 
 @Composable
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val view = LocalView.current
     val navScale by animateFloatAsState(if (selected) 1.04f else 1f, tween(180), label = "nav-item-scale")
     Surface(
-        onClick = onClick,
+        onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() },
         color = if (selected) Color(0xFF302719) else Color.Transparent,
         shape = RoundedCornerShape(14.dp), modifier = Modifier.scale(navScale)
     ) {
