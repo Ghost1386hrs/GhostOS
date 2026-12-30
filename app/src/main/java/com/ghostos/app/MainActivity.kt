@@ -433,11 +433,12 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val navScale by animateFloatAsState(if (pressed) .94f else if (selected) 1.08f else 1f, tween(180, easing = FastOutSlowInEasing), label = "nav-item-scale")
     Surface(
-        onClick = { ghostTap(context, view); onClick() }, interactionSource = interaction,
+        onClick = { ghostTap(context, view); scope.launch { delay(135); onClick() } }, interactionSource = interaction,
         color = if (selected) Color(0xFF302719) else Color.Transparent,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 14.dp, bottomEnd = 14.dp), modifier = Modifier.scale(navScale).offset(y = if (selected) (-5).dp else 0.dp)
     ) {
@@ -526,7 +527,7 @@ private fun ghostTap(context: Context, view: android.view.View? = null) {
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
         if (vibrator.hasVibrator()) {
-            vibrator.vibrate(VibrationEffect.createOneShot(38L, 180))
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 55, 45, 42), intArrayOf(0, 255, 0, 220), -1))
         }
     } catch (_: Exception) {
         // Haptics are optional; a disabled or unavailable vibrator must not affect clicks.
