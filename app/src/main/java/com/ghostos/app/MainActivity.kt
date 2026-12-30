@@ -1,6 +1,7 @@
 package com.ghostos.app
 
 import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
@@ -275,15 +276,100 @@ private fun ToolPanel(title: String, content: @Composable ColumnScope.() -> Unit
 
 @Composable
 private fun VaultPage() {
-    Column(Modifier.fillMaxSize().padding(22.dp)) {
+    val context = LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    var unlocked by remember { mutableStateOf(false) }
+    var entries by remember { mutableStateOf(listOf<Triple<String, String, String>>()) }
+    var error by remember { mutableStateOf("") }
+    var showAdd by remember { mutableStateOf(false) }
+    var service by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var reveal by remember { mutableStateOf(false) }
+    val configured = VaultCrypto.isConfigured(context)
+
+    fun persist(list: List<Triple<String, String, String>>) {
+        val array = org.json.JSONArray()
+        list.forEach { item -> array.put(org.json.JSONObject().put("service", item.first).put("username", item.second).put("password", item.third)) }
+        if (VaultCrypto.save(context, pin, array.toString())) entries = list else error = "Could not save securely. Check your PIN and try again."
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         Text("VAULT", color = GoldBright, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
         Text("Your private space.", color = Color.White, fontSize = 24.sp)
         Spacer(Modifier.height(18.dp))
-        ToolPanel("VAULT STATUS") {
-            Icon(Icons.Outlined.Lock, null, tint = Gold, modifier = Modifier.size(30.dp))
-            Text("The Vault interface is ready for its secure-storage layer.", color = Color.White, fontSize = 14.sp)
-            Text("No files or passwords are stored in this preview build.", color = Muted, fontSize = 11.sp)
+        if (!unlocked) {
+            ToolPanel(if (configured) "VAULT LOCKED" else "CREATE YOUR VAULT") {
+                Icon(Icons.Outlined.Lock, null, tint = Gold, modifier = Modifier.size(32.dp))
+                Text(if (configured) "Enter your 6-digit master PIN to unlock your passwords." else "Create a 6-digit master PIN. Your vault is encrypted and stored only on this device.", color = Color.White, fontSize = 13.sp)
+                OutlinedTextField(pin, { if (it.length <= 6 && it.all(Char::isDigit)) pin = it }, label = { Text("6-digit PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                Button(onClick = {
+                    if (pin.length != 6) error = "PIN must contain exactly 6 digits."
+                    else if (configured) {
+                        val data = VaultCrypto.unlock(context, pin)
+                        if (data == null) error = "Incorrect PIN."
+                        else {
+                            val arr = org.json.JSONArray(data)
+                            entries = (0 until arr.length()).map { i ->
+                                val o = arr.getJSONObject(i)
+                                Triple(o.optString("service"), o.optString("username"), o.optString("password"))
+                            }
+                            unlocked = true
+                            error = ""
+                        }
+                    } else if (VaultCrypto.initialize(context, pin)) { entries = emptyList(); unlocked = true; error = "" }
+                    else error = "Vault setup failed. Please try again."
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (configured) "UNLOCK VAULT" else "CREATE VAULT") }
+                if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), fontSize = 11.sp)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${entries.size} SAVED PASSWORDS", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { unlocked = false; pin = ""; entries = emptyList() }) { Text("LOCK", color = Gold) }
+            }
+            Button(onClick = { service = ""; username = ""; password = ""; showAdd = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("ADD PASSWORD")
+            }
+            Spacer(Modifier.height(12.dp))
+            if (entries.isEmpty()) {
+                ToolPanel("YOUR VAULT IS EMPTY") {
+                    Icon(Icons.Outlined.Key, null, tint = Gold, modifier = Modifier.size(30.dp))
+                    Text("Add your first account. Your passwords are encrypted before being saved.", color = Muted, fontSize = 12.sp)
+                }
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    items(entries.size) { index ->
+                        val item = entries[index]
+                        var visible by remember(item.first, item.second) { mutableStateOf(false) }
+                        ToolPanel(item.first.ifBlank { "Untitled account" }) {
+                            Text(item.second, color = Muted, fontSize = 12.sp)
+                            Text(if (visible) item.third else "••••••••••••", color = Color.White, fontSize = 15.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { visible = !visible }) { Text(if (visible) "HIDE" else "SHOW", color = Gold) }
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { persist(entries.filterIndexed { i, _ -> i != index }) }) { Text("DELETE", color = Color(0xFFFF8A80)) }
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (showAdd) {
+        AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Add password", color = GoldBright) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(service, { service = it }, label = { Text("Service / website") }, singleLine = true)
+                OutlinedTextField(username, { username = it }, label = { Text("Username / email") }, singleLine = true)
+                OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, visualTransformation = if (reveal) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation())
+                TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide password" else "Show password", color = Gold) }
+            } },
+            confirmButton = { TextButton(onClick = {
+                if (service.isBlank() || password.isBlank()) error = "Service and password are required."
+                else { persist(entries + Triple(service.trim(), username.trim(), password)); showAdd = false; reveal = false }
+            }) { Text("SAVE", color = GoldBright) } },
+            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("CANCEL") } }, containerColor = Panel)
     }
 }
 
