@@ -1,8 +1,11 @@
 package com.ghostos.app
 
+import android.content.Context
 import android.os.Bundle
-import android.view.HapticFeedbackConstants
-import androidx.compose.ui.platform.LocalView
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -164,7 +167,7 @@ private fun HomePage(onNavigate: (Page) -> Unit) {
                 Text("Your rules. Your world.", color = Color(0xFFC5BDAE), fontSize = 14.sp)
                 Spacer(Modifier.height(22.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("GHOST CORE  •  v0.3.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    Text("GHOST CORE  •  v0.5.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
                     Icon(Icons.Outlined.ArrowOutward, null, tint = Gold, modifier = Modifier.size(18.dp))
                 }
@@ -194,12 +197,12 @@ private fun HomePage(onNavigate: (Page) -> Unit) {
 
 @Composable
 private fun ModuleCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val view = LocalView.current
+    val context = LocalContext.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "module-press")
+    val cardScale by animateFloatAsState(if (pressed) .92f else 1f, tween(130), label = "module-press")
     Surface(
-        onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
+        onClick = { ghostTap(context); onClick() }, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .16f)),
         modifier = Modifier.fillMaxWidth().height(116.dp).scale(cardScale)
     ) {
@@ -270,7 +273,7 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
 
 @Composable
 private fun ToolPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = Panel, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .18f)), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Panel, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .18f)), modifier = Modifier.fillMaxWidth().animateContentSize(tween(260, easing = FastOutSlowInEasing))) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, color = Gold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
             content()
@@ -298,7 +301,7 @@ private fun VaultPage() {
         if (VaultCrypto.save(context, pin, array.toString())) entries = list else error = "Could not save securely. Check your PIN and try again."
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).animateContentSize(tween(320, easing = FastOutSlowInEasing))) {
         Text("VAULT", color = GoldBright, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
         Text("Your private space.", color = Color.White, fontSize = 24.sp)
         Spacer(Modifier.height(18.dp))
@@ -330,9 +333,9 @@ private fun VaultPage() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${entries.size} SAVED PASSWORDS", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { unlocked = false; pin = ""; entries = emptyList() }) { Text("LOCK", color = Gold) }
+                TextButton(onClick = { ghostTap(context); unlocked = false; pin = ""; entries = emptyList() }) { Text("LOCK", color = Gold) }
             }
-            Button(onClick = { service = ""; username = ""; password = ""; showAdd = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { ghostTap(context); service = ""; username = ""; password = ""; showAdd = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text("ADD PASSWORD")
             }
             Spacer(Modifier.height(12.dp))
@@ -348,9 +351,9 @@ private fun VaultPage() {
                         var visible by remember(item.first, item.second) { mutableStateOf(false) }
                         ToolPanel(item.first.ifBlank { "Untitled account" }) {
                             Text(item.second, color = Muted, fontSize = 12.sp)
-                            Text(if (visible) item.third else "••••••••••••", color = Color.White, fontSize = 15.sp)
+                            AnimatedContent(targetState = visible, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "vault-password-reveal") { isVisible -> Text(if (isVisible) item.third else "••••••••••••", color = Color.White, fontSize = 15.sp) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { visible = !visible }) { Text(if (visible) "HIDE" else "SHOW", color = Gold) }
+                                TextButton(onClick = { ghostTap(context); visible = !visible }) { Text(if (visible) "HIDE" else "SHOW", color = Gold) }
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { persist(entries.filterIndexed { i, _ -> i != index }) }) { Text("DELETE", color = Color(0xFFFF8A80)) }
                             }
@@ -367,13 +370,14 @@ private fun VaultPage() {
                 OutlinedTextField(service, { service = it }, label = { Text("Service / website") }, singleLine = true)
                 OutlinedTextField(username, { username = it }, label = { Text("Username / email") }, singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, visualTransformation = if (reveal) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation())
-                TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide password" else "Show password", color = Gold) }
+                TextButton(onClick = { ghostTap(context); reveal = !reveal }) { Text(if (reveal) "Hide password" else "Show password", color = Gold) }
             } },
             confirmButton = { TextButton(onClick = {
+                ghostTap(context)
                 if (service.isBlank() || password.isBlank()) error = "Service and password are required."
                 else { persist(entries + Triple(service.trim(), username.trim(), password)); showAdd = false; reveal = false }
             }) { Text("SAVE", color = GoldBright) } },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("CANCEL") } }, containerColor = Panel)
+            dismissButton = { TextButton(onClick = { ghostTap(context); showAdd = false }) { Text("CANCEL") } }, containerColor = Panel)
     }
 }
 
@@ -390,7 +394,7 @@ private fun SettingsPage(notifications: Boolean, onNotifications: (Boolean) -> U
         }
         Spacer(Modifier.height(14.dp))
         ToolPanel("ABOUT GHOST OS") {
-            Text("Version 0.3.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Version 0.5.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text("Built for a different kind of experience.", color = Muted, fontSize = 11.sp)
         }
     }
@@ -410,7 +414,9 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 @Composable
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
     val view = LocalView.current
-    val navScale by animateFloatAsState(if (selected) 1.04f else 1f, tween(180), label = "nav-item-scale")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val navScale by animateFloatAsState(if (pressed) .88f else if (selected) 1.04f else 1f, tween(110, easing = FastOutSlowInEasing), label = "nav-item-scale")
     Surface(
         onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() },
         color = if (selected) Color(0xFF302719) else Color.Transparent,
@@ -424,5 +430,22 @@ private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.Ima
             Icon(icon, contentDescription = label, tint = if (selected) GoldBright else Muted)
             Text(label, color = if (selected) GoldBright else Muted, fontSize = 10.sp)
         }
+    }
+}
+
+
+@Suppress("DEPRECATION")
+private fun ghostTap(context: Context) {
+    try {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (vibrator.hasVibrator()) {
+            vibrator.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    } catch (_: Exception) {
+        // Haptics are optional; a disabled or unavailable vibrator must not affect clicks.
     }
 }
