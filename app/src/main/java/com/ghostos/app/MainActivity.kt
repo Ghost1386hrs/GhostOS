@@ -69,7 +69,11 @@ private fun GhostApp() {
                         )
                     }
                 }
-                NavigationBar(containerColor = Color(0xFF101115), contentColor = Gold) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF101115)).padding(horizontal = 8.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     NavItem("Home", Icons.Outlined.Home, page == Page.HOME) { page = Page.HOME }
                     NavItem("Tools", Icons.Outlined.Tune, page == Page.TOOLS) { page = Page.TOOLS }
                     NavItem("Vault", Icons.Outlined.Shield, page == Page.VAULT) { page = Page.VAULT }
@@ -282,10 +286,18 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 
 @Composable
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
-    NavigationBarItem(
-        selected = selected, onClick = onClick,
-        icon = { Icon(icon, contentDescription = label) },
-        label = { Text(label, fontSize = 10.sp) },
-        colors = NavigationBarItemDefaults.colors(selectedIconColor = GoldBright, selectedTextColor = GoldBright, indicatorColor = Color(0xFF302719), unselectedIconColor = Muted, unselectedTextColor = Muted)
-    )
+    Surface(
+        onClick = onClick,
+        color = if (selected) Color(0xFF302719) else Color.Transparent,
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(
+            Modifier.width(76.dp).padding(vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = if (selected) GoldBright else Muted)
+            Text(label, color = if (selected) GoldBright else Muted, fontSize = 10.sp)
+        }
+    }
 }
