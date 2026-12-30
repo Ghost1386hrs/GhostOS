@@ -305,6 +305,7 @@ private fun VaultPage() {
     var reveal by remember { mutableStateOf(false) }
     var unlockStep by remember { mutableIntStateOf(0) }
     var keyEntering by remember { mutableStateOf(false) }
+    var lockOpened by remember { mutableStateOf(false) }
     var unlockAnimating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val configured = VaultCrypto.isConfigured(context)
@@ -324,7 +325,7 @@ private fun VaultPage() {
                 Icon(Icons.Outlined.Lock, null, tint = Gold, modifier = Modifier.size(32.dp))
                 Text(if (configured) "Enter your 6-digit master PIN to unlock your passwords." else "Create a 6-digit master PIN. Your vault is encrypted and stored only on this device.", color = Color.White, fontSize = 13.sp)
                 PinSlots(pin = pin, onPinChange = { if (!unlockAnimating) pin = it }, enabled = !unlockAnimating, step = unlockStep, keyEntering = keyEntering)
-                if (unlockAnimating) PinOpeningAnimation(keyEntering = keyEntering)
+                if (unlockAnimating) PinOpeningAnimation(keyEntering = keyEntering, lockOpened = lockOpened)
                 Button(onClick = {
                     if (unlockAnimating) return@Button
                     ghostTap(context)
@@ -337,9 +338,9 @@ private fun VaultPage() {
                             val loaded = (0 until arr.length()).map { i -> val o = arr.getJSONObject(i); Triple(o.optString("service"), o.optString("username"), o.optString("password")) }
                             error = ""
                             scope.launch {
-                                unlockAnimating = true; unlockStep = 0; keyEntering = false
+                                unlockAnimating = true; unlockStep = 0; keyEntering = false; lockOpened = false
                                 for (i in 1..6) { delay(115); unlockStep = i }
-                                delay(260); keyEntering = true; delay(520)
+                                delay(260); keyEntering = true; delay(520); lockOpened = true; delay(260)
                                 entries = loaded; unlocked = true; unlockAnimating = false
                             }
                         }
@@ -487,11 +488,12 @@ private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolea
 }
 
 @Composable
-private fun PinOpeningAnimation(keyEntering: Boolean) {
+private fun PinOpeningAnimation(keyEntering: Boolean, lockOpened: Boolean) {
     val keyOffset by animateFloatAsState(if (keyEntering) 0f else -72f, tween(500, easing = FastOutSlowInEasing), label = "vault-key-enter")
     Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
-        Icon(if (keyEntering) Icons.Outlined.LockOpen else Icons.Outlined.Key, null,
-            tint = if (keyEntering) Color(0xFF75F0B1) else GoldBright,
+        if (!lockOpened) Icon(Icons.Outlined.Lock, null, tint = Gold.copy(alpha = .8f), modifier = Modifier.size(30.dp))
+        Icon(if (lockOpened) Icons.Outlined.LockOpen else Icons.Outlined.Key, null,
+            tint = if (lockOpened) Color(0xFF75F0B1) else GoldBright,
             modifier = Modifier.size(30.dp).offset(x = keyOffset.dp))
     }
 }
