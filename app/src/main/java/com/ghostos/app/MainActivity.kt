@@ -18,6 +18,7 @@ import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
@@ -322,8 +323,8 @@ private fun VaultPage() {
             ToolPanel(if (configured) "VAULT LOCKED" else "CREATE YOUR VAULT") {
                 Icon(Icons.Outlined.Lock, null, tint = Gold, modifier = Modifier.size(32.dp))
                 Text(if (configured) "Enter your 6-digit master PIN to unlock your passwords." else "Create a 6-digit master PIN. Your vault is encrypted and stored only on this device.", color = Color.White, fontSize = 13.sp)
-                PinSlots(pin = pin, onPinChange = { if (!unlockAnimating) pin = it }, enabled = !unlockAnimating)
-                if (unlockAnimating) PinOpeningAnimation(step = unlockStep, keyEntering = keyEntering)
+                PinSlots(pin = pin, onPinChange = { if (!unlockAnimating) pin = it }, enabled = !unlockAnimating, step = unlockStep, keyEntering = keyEntering)
+                if (unlockAnimating) PinOpeningAnimation(keyEntering = keyEntering)
                 Button(onClick = {
                     if (unlockAnimating) return@Button
                     ghostTap(context)
@@ -456,7 +457,7 @@ private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.Ima
 
 
 @Composable
-private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolean) {
+private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolean, step: Int, keyEntering: Boolean) {
     BasicTextField(
         value = pin, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onPinChange(it) },
         enabled = enabled, modifier = Modifier.fillMaxWidth().height(58.dp), singleLine = true,
@@ -467,11 +468,14 @@ private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolea
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(6) { index ->
                         val filled = index < pin.length
-                        Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (filled) Color(0xFF292316) else Color(0xFF101216))
-                            .border(1.dp, if (filled) Gold.copy(alpha = .85f) else Gold.copy(alpha = .28f), RoundedCornerShape(12.dp)),
+                        val done = index < step
+                        val angle by animateFloatAsState(if (done) 180f else 0f, tween(280, easing = FastOutSlowInEasing), label = "pin-slot-$index")
+                        Box(Modifier.weight(1f).height(54.dp).graphicsLayer { rotationY = angle; cameraDistance = 12f * density }
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (done) Color(0xFF164D35) else if (filled) Color(0xFF292316) else Color(0xFF101216))
+                            .border(1.dp, if (done) Color(0xFF4BE09A) else if (filled) Gold.copy(alpha = .85f) else Gold.copy(alpha = .28f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center) {
-                            Text(if (filled) "•" else "", color = GoldBright, fontSize = 24.sp)
+                            Text(if (done) "✓" else if (filled) "•" else "", color = if (done) Color(0xFF75F0B1) else GoldBright, fontSize = 22.sp)
                         }
                     }
                 }
@@ -482,28 +486,15 @@ private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolea
 }
 
 @Composable
-private fun PinOpeningAnimation(step: Int, keyEntering: Boolean) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            repeat(6) { index ->
-                val done = index < step
-                val angle by animateFloatAsState(if (done) 180f else 0f, tween(280, easing = FastOutSlowInEasing), label = "pin-flip-$index")
-                Box(Modifier.size(36.dp).graphicsLayer { rotationY = angle; cameraDistance = 12f * density }
-                    .clip(RoundedCornerShape(9.dp)).background(if (done) Color(0xFF164D35) else Color(0xFF17191E))
-                    .border(1.dp, if (done) Color(0xFF4BE09A) else Gold.copy(alpha = .25f), RoundedCornerShape(9.dp)),
-                    contentAlignment = Alignment.Center) {
-                    Text(if (done) "✓" else "•", color = if (done) Color(0xFF75F0B1) else Gold, fontSize = 17.sp)
-                }
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.Center) {
-            Icon(if (keyEntering) Icons.Outlined.LockOpen else Icons.Outlined.Key, null,
-                tint = if (keyEntering) Color(0xFF75F0B1) else GoldBright,
-                modifier = Modifier.size(28.dp).offset(x = if (keyEntering) 0.dp else (-72).dp))
-        }
+private fun PinOpeningAnimation(keyEntering: Boolean) {
+    Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
+        Icon(if (keyEntering) Icons.Outlined.LockOpen else Icons.Outlined.Key, null,
+            tint = if (keyEntering) Color(0xFF75F0B1) else GoldBright,
+            modifier = Modifier.size(30.dp).offset(x = if (keyEntering) 0.dp else (-72).dp))
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AnimatedSecret(text: String, visible: Boolean) {
     var revealed by remember { mutableIntStateOf(0) }
