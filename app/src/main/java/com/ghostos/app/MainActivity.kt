@@ -3,6 +3,11 @@ package com.ghostos.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -18,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +53,9 @@ private fun GhostApp() {
     var page by remember { mutableStateOf(Page.HOME) }
     var notifications by remember { mutableStateOf(true) }
     var goldGlow by remember { mutableStateOf(true) }
+    var showIntro by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(1900); showIntro = false }
+    BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = GoldBright, background = Background, surface = Panel)) {
         Box(
@@ -56,17 +65,14 @@ private fun GhostApp() {
         ) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 TopBar()
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (page) {
+                AnimatedContent(targetState = page, modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = { fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(180)) },
+                    label = "ghost-page-transition") { targetPage ->
+                    when (targetPage) {
                         Page.HOME -> HomePage(onNavigate = { page = it })
                         Page.TOOLS -> ToolsPage()
                         Page.VAULT -> VaultPage()
-                        Page.SETTINGS -> SettingsPage(
-                            notifications = notifications,
-                            onNotifications = { notifications = it },
-                            goldGlow = goldGlow,
-                            onGoldGlow = { goldGlow = it }
-                        )
+                        Page.SETTINGS -> SettingsPage(notifications, { notifications = it }, goldGlow, { goldGlow = it })
                     }
                 }
                 Row(
@@ -80,6 +86,28 @@ private fun GhostApp() {
                     NavItem("Settings", Icons.Outlined.Settings, page == Page.SETTINGS) { page = Page.SETTINGS }
                 }
             }
+            AnimatedVisibility(visible = showIntro, enter = fadeIn(tween(180)) + scaleIn(initialScale = .96f, animationSpec = tween(280)), exit = fadeOut(tween(260)) + scaleOut(targetScale = 1.04f, animationSpec = tween(260)), modifier = Modifier.fillMaxSize()) { IntroScreen() }
+        }
+    }
+}
+
+@Composable
+private fun IntroScreen() {
+    var reveal by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { reveal = true }
+    val logoScale by animateFloatAsState(if (reveal) 1f else .72f, tween(650, easing = FastOutSlowInEasing), label = "intro-logo")
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF17140F), Color(0xFF08090C)))), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(112.dp).scale(logoScale).clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(listOf(Color(0xFF3B2D17), Color(0xFF17130D)))).border(1.dp, Gold.copy(alpha = .7f), RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
+                Text("G", color = GoldBright, fontSize = 66.sp, fontWeight = FontWeight.Light)
+                Box(Modifier.align(Alignment.BottomEnd).padding(17.dp).size(9.dp).clip(CircleShape).background(GoldBright))
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("GHOST OS", color = GoldBright, fontSize = 18.sp, letterSpacing = 6.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("YOUR SPACE. YOUR RULES.", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(34.dp))
+            Text("INITIALIZING", color = Gold.copy(alpha = .8f), fontSize = 9.sp, letterSpacing = 3.sp)
         }
     }
 }
@@ -99,7 +127,7 @@ private fun TopBar() {
             Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF242016))
                 .border(1.dp, Gold.copy(alpha = .55f), CircleShape),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Outlined.Bolt, null, tint = Gold, modifier = Modifier.size(22.dp)) }
+        ) { Text("G", color = GoldBright, fontSize = 25.sp, fontWeight = FontWeight.Light) }
     }
 }
 
@@ -286,10 +314,11 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 
 @Composable
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val navScale by animateFloatAsState(if (selected) 1.04f else 1f, tween(180), label = "nav-item-scale")
     Surface(
         onClick = onClick,
         color = if (selected) Color(0xFF302719) else Color.Transparent,
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(14.dp), modifier = Modifier.scale(navScale)
     ) {
         Column(
             Modifier.width(76.dp).padding(vertical = 7.dp),
