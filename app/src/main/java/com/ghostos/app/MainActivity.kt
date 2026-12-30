@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -20,169 +21,147 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.util.Locale
 
 private val Gold = Color(0xFFD8B66A)
 private val GoldBright = Color(0xFFF3D99A)
 private val Background = Color(0xFF090A0D)
-private val Surface = Color(0xFF14161B)
+private val Panel = Color(0xFF14161B)
 private val Muted = Color(0xFF858891)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { GhostHome() }
+        setContent { GhostApp() }
     }
 }
 
+private enum class Page { HOME, TOOLS, VAULT, SETTINGS }
+
 @Composable
-private fun GhostHome() {
-    var selected by remember { mutableStateOf("Home") }
-    var showInfo by remember { mutableStateOf(false) }
+private fun GhostApp() {
+    var page by remember { mutableStateOf(Page.HOME) }
+    var notifications by remember { mutableStateOf(true) }
+    var goldGlow by remember { mutableStateOf(true) }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Gold,
-            secondary = GoldBright,
-            background = Background,
-            surface = Surface
-        )
-    ) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = GoldBright, background = Background, surface = Panel)) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF17140F), Background, Color(0xFF08090C))
-                    )
-                )
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF17140F), Background, Color(0xFF08090C)))
+            )
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 22.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("GHOST", color = GoldBright, fontSize = 12.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
-                        Text("OPERATING SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 2.4.sp)
-                    }
-                    Box(
-                        modifier = Modifier.size(42.dp).clip(CircleShape)
-                            .background(Color(0xFF242016))
-                            .border(1.dp, Gold.copy(alpha = .55f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Outlined.Bolt, null, tint = Gold, modifier = Modifier.size(22.dp))
-                    }
-                }
-
-                Spacer(Modifier.height(38.dp))
-                Text("GOOD EVENING", color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
-                Text("Welcome back.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Light)
-                Spacer(Modifier.height(22.dp))
-
-                Box(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF3A2D17), Color(0xFF191711), Color(0xFF17191D))
-                            )
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                TopBar()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (page) {
+                        Page.HOME -> HomePage(onNavigate = { page = it })
+                        Page.TOOLS -> ToolsPage()
+                        Page.VAULT -> VaultPage()
+                        Page.SETTINGS -> SettingsPage(
+                            notifications = notifications,
+                            onNotifications = { notifications = it },
+                            goldGlow = goldGlow,
+                            onGoldGlow = { goldGlow = it }
                         )
-                        .border(1.dp, Gold.copy(alpha = .35f), RoundedCornerShape(24.dp))
-                        .padding(22.dp)
-                ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(Gold))
-                            Spacer(Modifier.width(8.dp))
-                            Text("SYSTEM ONLINE", color = GoldBright, fontSize = 10.sp, letterSpacing = 2.sp)
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Text("Your space.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Medium)
-                        Text("Your rules. Your world.", color = Color(0xFFC5BDAE), fontSize = 14.sp)
-                        Spacer(Modifier.height(22.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("GHOST CORE  •  v0.1.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
-                            Spacer(Modifier.weight(1f))
-                            Icon(Icons.Outlined.ArrowOutward, null, tint = Gold, modifier = Modifier.size(18.dp))
-                        }
                     }
                 }
-
-                Spacer(Modifier.height(28.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("QUICK ACCESS", color = Color.White, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text("4 MODULES", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                NavigationBar(containerColor = Color(0xFF101115), contentColor = Gold) {
+                    NavItem("Home", Icons.Outlined.Home, page == Page.HOME) { page = Page.HOME }
+                    NavItem("Tools", Icons.Outlined.Tune, page == Page.TOOLS) { page = Page.TOOLS }
+                    NavItem("Vault", Icons.Outlined.Shield, page == Page.VAULT) { page = Page.VAULT }
+                    NavItem("Settings", Icons.Outlined.Settings, page == Page.SETTINGS) { page = Page.SETTINGS }
                 }
-                Spacer(Modifier.height(13.dp))
-
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 14.dp)
-                ) {
-                    item { ModuleCard("Assistant", "Your AI space", Icons.Outlined.AutoAwesome) { selected = "Assistant"; showInfo = true } }
-                    item { ModuleCard("Tools", "Useful utilities", Icons.Outlined.Tune) { selected = "Tools"; showInfo = true } }
-                    item { ModuleCard("Vault", "Private storage", Icons.Outlined.Shield) { selected = "Vault"; showInfo = true } }
-                    item { ModuleCard("Settings", "Make it yours", Icons.Outlined.Settings) { selected = "Settings"; showInfo = true } }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp, top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("GHOST OS", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp)
-                    Text("DESIGNED TO BE DIFFERENT", color = Gold.copy(alpha = .8f), fontSize = 8.sp, letterSpacing = 1.sp)
-                }
-            }
-
-            if (showInfo) {
-                AlertDialog(
-                    onDismissRequest = { showInfo = false },
-                    containerColor = Color(0xFF1A1B1F),
-                    title = { Text(selected, color = GoldBright) },
-                    text = { Text("این بخش در نسخه‌های بعدی Ghost OS فعال می‌شود.", color = Color.LightGray) },
-                    confirmButton = {
-                        TextButton(onClick = { showInfo = false }) {
-                            Text("متوجه شدم", color = Gold)
-                        }
-                    }
-                )
             }
         }
     }
 }
 
 @Composable
-private fun ModuleCard(
-    title: String,
-    subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
-) {
+private fun TopBar() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text("GHOST", color = GoldBright, fontSize = 12.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
+            Text("OPERATING SYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 2.4.sp)
+        }
+        Box(
+            Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF242016))
+                .border(1.dp, Gold.copy(alpha = .55f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Outlined.Bolt, null, tint = Gold, modifier = Modifier.size(22.dp)) }
+    }
+}
+
+@Composable
+private fun HomePage(onNavigate: (Page) -> Unit) {
+    val greeting = remember {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        when (hour) { in 5..11 -> "GOOD MORNING"; in 12..17 -> "GOOD AFTERNOON"; else -> "GOOD EVENING" }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Text(greeting, color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
+        Text("Welcome back.", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Light)
+        Spacer(Modifier.height(22.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF3A2D17), Color(0xFF191711), Color(0xFF17191D))))
+                .border(1.dp, Gold.copy(alpha = .35f), RoundedCornerShape(24.dp)).padding(22.dp)
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Gold))
+                    Spacer(Modifier.width(8.dp))
+                    Text("SYSTEM ONLINE", color = GoldBright, fontSize = 10.sp, letterSpacing = 2.sp)
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Your space.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Medium)
+                Text("Your rules. Your world.", color = Color(0xFFC5BDAE), fontSize = 14.sp)
+                Spacer(Modifier.height(22.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("GHOST CORE  •  v0.2.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Outlined.ArrowOutward, null, tint = Gold, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(26.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("QUICK ACCESS", color = Color.White, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("4 MODULES", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+        }
+        Spacer(Modifier.height(13.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 14.dp)
+        ) {
+            item { ModuleCard("Assistant", "Coming soon", Icons.Outlined.AutoAwesome) { onNavigate(Page.TOOLS) } }
+            item { ModuleCard("Tools", "Calculator & timer", Icons.Outlined.Tune) { onNavigate(Page.TOOLS) } }
+            item { ModuleCard("Vault", "Private space", Icons.Outlined.Shield) { onNavigate(Page.VAULT) } }
+            item { ModuleCard("Settings", "Make it yours", Icons.Outlined.Settings) { onNavigate(Page.SETTINGS) } }
+        }
+    }
+}
+
+@Composable
+private fun ModuleCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Surface(
-        onClick = onClick,
-        color = Surface.copy(alpha = .92f),
-        shape = RoundedCornerShape(19.dp),
+        onClick = onClick, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .16f)),
         modifier = Modifier.fillMaxWidth().height(116.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, null, tint = Gold, modifier = Modifier.size(23.dp))
             Column {
                 Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -190,4 +169,123 @@ private fun ModuleCard(
             }
         }
     }
+}
+
+@Composable
+private fun ToolsPage() {
+    var first by remember { mutableStateOf("0") }
+    var second by remember { mutableStateOf("0") }
+    var operator by remember { mutableStateOf("+") }
+    val a = first.toDoubleOrNull()
+    val b = second.toDoubleOrNull()
+    val result = if (a == null || b == null) "—" else {
+        when (operator) { "+" -> a + b; "−" -> a - b; "×" -> a * b; else -> if (b == 0.0) Double.NaN else a / b }
+            .let { if (it.isNaN() || it.isInfinite()) "Not defined" else String.format(Locale.US, "%.6f", it).trimEnd('0').trimEnd('.') }
+    }
+    var seconds by remember { mutableIntStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        while (running) { delay(1000); seconds++ }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+        Text("TOOLS", color = GoldBright, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+        Text("Small utilities. Big control.", color = Color.White, fontSize = 23.sp)
+        Spacer(Modifier.height(18.dp))
+        ToolPanel("QUICK CALCULATOR") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberField("First", first, { first = it }, Modifier.weight(1f))
+                NumberField("Second", second, { second = it }, Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("+", "−", "×", "÷").forEach { op ->
+                    FilterChip(selected = operator == op, onClick = { operator = op }, label = { Text(op) })
+                }
+            }
+            Text("RESULT", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp)
+            Text(result, color = GoldBright, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(14.dp))
+        ToolPanel("STOPWATCH") {
+            Text(String.format(Locale.US, "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Light)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { running = !running }) { Text(if (running) "Pause" else "Start") }
+                OutlinedButton(onClick = { running = false; seconds = 0 }) { Text("Reset") }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("More Ghost utilities are on the roadmap.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun NumberField(label: String, value: String, onValue: (String) -> Unit, modifier: Modifier) {
+    OutlinedTextField(
+        value = value, onValueChange = { onValue(it.filter { c -> c.isDigit() || c == '.' || c == '-' }) },
+        label = { Text(label) }, modifier = modifier, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    )
+}
+
+@Composable
+private fun ToolPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = Panel, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .18f)), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, color = Gold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun VaultPage() {
+    Column(Modifier.fillMaxSize().padding(22.dp)) {
+        Text("VAULT", color = GoldBright, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+        Text("Your private space.", color = Color.White, fontSize = 24.sp)
+        Spacer(Modifier.height(18.dp))
+        ToolPanel("VAULT STATUS") {
+            Icon(Icons.Outlined.Lock, null, tint = Gold, modifier = Modifier.size(30.dp))
+            Text("The Vault interface is ready for its secure-storage layer.", color = Color.White, fontSize = 14.sp)
+            Text("No files or passwords are stored in this preview build.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(notifications: Boolean, onNotifications: (Boolean) -> Unit, goldGlow: Boolean, onGoldGlow: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(22.dp)) {
+        Text("SETTINGS", color = GoldBright, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+        Text("Make Ghost yours.", color = Color.White, fontSize = 24.sp)
+        Spacer(Modifier.height(18.dp))
+        ToolPanel("PREFERENCES") {
+            SettingRow("Notifications", "UI preference preview", notifications, onNotifications)
+            HorizontalDivider(color = Color.White.copy(alpha = .08f))
+            SettingRow("Gold accents", "Visual theme preference", goldGlow, onGoldGlow)
+        }
+        Spacer(Modifier.height(14.dp))
+        ToolPanel("ABOUT GHOST OS") {
+            Text("Version 0.2.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Built for a different kind of experience.", color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 14.sp)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onChecked)
+    }
+}
+
+@Composable
+private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+    NavigationBarItem(
+        selected = selected, onClick = onClick,
+        icon = { Icon(icon, contentDescription = label) },
+        label = { Text(label, fontSize = 10.sp) },
+        colors = NavigationBarItemDefaults.colors(selectedIconColor = GoldBright, selectedTextColor = GoldBright, indicatorColor = Color(0xFF302719), unselectedIconColor = Muted, unselectedTextColor = Muted)
+    )
 }
