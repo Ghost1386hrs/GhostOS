@@ -3,7 +3,7 @@ name: Build Ghost OS APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, ghostos-v1]
+    branches: [main]
 
 jobs:
   build:
@@ -20,8 +20,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
 
-      - name: Install Android SDK
+      - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Set up Gradle
