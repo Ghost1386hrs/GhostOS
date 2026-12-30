@@ -9,6 +9,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -158,7 +160,7 @@ private fun HomePage(onNavigate: (Page) -> Unit) {
                 Text("Your rules. Your world.", color = Color(0xFFC5BDAE), fontSize = 14.sp)
                 Spacer(Modifier.height(22.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("GHOST CORE  •  v0.2.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    Text("GHOST CORE  •  v0.3.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
                     Icon(Icons.Outlined.ArrowOutward, null, tint = Gold, modifier = Modifier.size(18.dp))
                 }
@@ -188,10 +190,13 @@ private fun HomePage(onNavigate: (Page) -> Unit) {
 
 @Composable
 private fun ModuleCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(if (pressed) .96f else 1f, tween(130), label = "module-press")
     Surface(
-        onClick = onClick, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
+        onClick = onClick, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .16f)),
-        modifier = Modifier.fillMaxWidth().height(116.dp)
+        modifier = Modifier.fillMaxWidth().height(116.dp).scale(cardScale)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, null, tint = Gold, modifier = Modifier.size(23.dp))
@@ -295,7 +300,7 @@ private fun SettingsPage(notifications: Boolean, onNotifications: (Boolean) -> U
         }
         Spacer(Modifier.height(14.dp))
         ToolPanel("ABOUT GHOST OS") {
-            Text("Version 0.2.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Version 0.3.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text("Built for a different kind of experience.", color = Muted, fontSize = 11.sp)
         }
     }
