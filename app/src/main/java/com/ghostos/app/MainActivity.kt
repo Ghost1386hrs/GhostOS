@@ -413,12 +413,12 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 
 @Composable
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
-    val view = LocalView.current
+    val context = LocalContext.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val navScale by animateFloatAsState(if (pressed) .88f else if (selected) 1.04f else 1f, tween(110, easing = FastOutSlowInEasing), label = "nav-item-scale")
     Surface(
-        onClick = { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() },
+        onClick = { ghostTap(context); onClick() }, interactionSource = interaction,
         color = if (selected) Color(0xFF302719) else Color.Transparent,
         shape = RoundedCornerShape(14.dp), modifier = Modifier.scale(navScale)
     ) {
