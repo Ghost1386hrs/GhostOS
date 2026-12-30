@@ -175,7 +175,7 @@ private fun HomePage(onNavigate: (Page) -> Unit) {
                 Text("Your rules. Your world.", color = Color(0xFFC5BDAE), fontSize = 14.sp)
                 Spacer(Modifier.height(22.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("GHOST CORE  •  v0.5.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                    Text("GHOST CORE  •  v0.6.0", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
                     Icon(Icons.Outlined.ArrowOutward, null, tint = Gold, modifier = Modifier.size(18.dp))
                 }
@@ -412,7 +412,7 @@ private fun SettingsPage(notifications: Boolean, onNotifications: (Boolean) -> U
         }
         Spacer(Modifier.height(14.dp))
         ToolPanel("ABOUT GHOST OS") {
-            Text("Version 0.5.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Version 0.6.0", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text("Built for a different kind of experience.", color = Muted, fontSize = 11.sp)
         }
     }
@@ -487,10 +487,11 @@ private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolea
 
 @Composable
 private fun PinOpeningAnimation(keyEntering: Boolean) {
+    val keyOffset by animateFloatAsState(if (keyEntering) 0f else -72f, tween(500, easing = FastOutSlowInEasing), label = "vault-key-enter")
     Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
         Icon(if (keyEntering) Icons.Outlined.LockOpen else Icons.Outlined.Key, null,
             tint = if (keyEntering) Color(0xFF75F0B1) else GoldBright,
-            modifier = Modifier.size(30.dp).offset(x = if (keyEntering) 0.dp else (-72).dp))
+            modifier = Modifier.size(30.dp).offset(x = keyOffset.dp))
     }
 }
 
