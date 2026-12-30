@@ -6,7 +6,9 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
@@ -15,6 +17,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
@@ -33,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val Gold = Color(0xFFD8B66A)
@@ -75,7 +82,7 @@ private fun GhostApp() {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 TopBar()
                 AnimatedContent(targetState = page, modifier = Modifier.weight(1f).fillMaxWidth(),
-                    transitionSpec = { fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(180)) },
+                    transitionSpec = { (slideInHorizontally(animationSpec = tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.65f, 0f, .35f, 1f))) { it }) togetherWith slideOutHorizontally(animationSpec = tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.65f, 0f, .35f, 1f))) { -it } },
                     label = "ghost-page-transition") { targetPage ->
                     when (targetPage) {
                         Page.HOME -> HomePage(onNavigate = { page = it })
@@ -200,9 +207,11 @@ private fun ModuleCard(title: String, subtitle: String, icon: androidx.compose.u
     val context = LocalContext.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(if (pressed) .92f else 1f, tween(130), label = "module-press")
+    val scope = rememberCoroutineScope()
+    var tapPressed by remember { mutableStateOf(false) }
+    val cardScale by animateFloatAsState(if (pressed || tapPressed) .90f else 1f, tween(150, easing = FastOutSlowInEasing), label = "module-press")
     Surface(
-        onClick = { ghostTap(context); onClick() }, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
+        onClick = { ghostTap(context); scope.launch { tapPressed = true; delay(150); onClick(); delay(100); tapPressed = false } }, interactionSource = interaction, color = Panel.copy(alpha = .92f), shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = .16f)),
         modifier = Modifier.fillMaxWidth().height(116.dp).scale(cardScale)
     ) {
@@ -293,6 +302,10 @@ private fun VaultPage() {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
+    var unlockStep by remember { mutableIntStateOf(0) }
+    var keyEntering by remember { mutableStateOf(false) }
+    var unlockAnimating by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val configured = VaultCrypto.isConfigured(context)
 
     fun persist(list: List<Triple<String, String, String>>) {
@@ -309,24 +322,28 @@ private fun VaultPage() {
             ToolPanel(if (configured) "VAULT LOCKED" else "CREATE YOUR VAULT") {
                 Icon(Icons.Outlined.Lock, null, tint = Gold, modifier = Modifier.size(32.dp))
                 Text(if (configured) "Enter your 6-digit master PIN to unlock your passwords." else "Create a 6-digit master PIN. Your vault is encrypted and stored only on this device.", color = Color.White, fontSize = 13.sp)
-                OutlinedTextField(pin, { if (it.length <= 6 && it.all(Char::isDigit)) pin = it }, label = { Text("6-digit PIN") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                PinSlots(pin = pin, onPinChange = { if (!unlockAnimating) pin = it }, enabled = !unlockAnimating)
+                if (unlockAnimating) PinOpeningAnimation(step = unlockStep, keyEntering = keyEntering)
                 Button(onClick = {
+                    if (unlockAnimating) return@Button
+                    ghostTap(context)
                     if (pin.length != 6) error = "PIN must contain exactly 6 digits."
-                    else if (configured) {
-                        val data = VaultCrypto.unlock(context, pin)
-                        if (data == null) error = "Incorrect PIN."
+                    else {
+                        val data = if (configured) VaultCrypto.unlock(context, pin) else if (VaultCrypto.initialize(context, pin)) "[]" else null
+                        if (data == null) error = if (configured) "Incorrect PIN." else "Vault setup failed. Please try again."
                         else {
                             val arr = org.json.JSONArray(data)
-                            entries = (0 until arr.length()).map { i ->
-                                val o = arr.getJSONObject(i)
-                                Triple(o.optString("service"), o.optString("username"), o.optString("password"))
-                            }
-                            unlocked = true
+                            val loaded = (0 until arr.length()).map { i -> val o = arr.getJSONObject(i); Triple(o.optString("service"), o.optString("username"), o.optString("password")) }
                             error = ""
+                            scope.launch {
+                                unlockAnimating = true; unlockStep = 0; keyEntering = false
+                                for (i in 1..6) { delay(115); unlockStep = i }
+                                delay(260); keyEntering = true; delay(520)
+                                entries = loaded; unlocked = true; unlockAnimating = false
+                            }
                         }
-                    } else if (VaultCrypto.initialize(context, pin)) { entries = emptyList(); unlocked = true; error = "" }
-                    else error = "Vault setup failed. Please try again."
-                }, modifier = Modifier.fillMaxWidth()) { Text(if (configured) "UNLOCK VAULT" else "CREATE VAULT") }
+                    }
+                }, modifier = Modifier.fillMaxWidth(), enabled = !unlockAnimating) { Text(if (configured) "UNLOCK VAULT" else "CREATE VAULT") }
                 if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), fontSize = 11.sp)
             }
         } else {
@@ -351,7 +368,7 @@ private fun VaultPage() {
                         var visible by remember(item.first, item.second) { mutableStateOf(false) }
                         ToolPanel(item.first.ifBlank { "Untitled account" }) {
                             Text(item.second, color = Muted, fontSize = 12.sp)
-                            AnimatedContent(targetState = visible, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "vault-password-reveal") { isVisible -> Text(if (isVisible) item.third else "••••••••••••", color = Color.White, fontSize = 15.sp) }
+                            AnimatedSecret(text = item.third, visible = visible)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { ghostTap(context); visible = !visible }) { Text(if (visible) "HIDE" else "SHOW", color = Gold) }
                                 Spacer(Modifier.weight(1f))
@@ -414,36 +431,110 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChec
 @Composable
 private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
+    val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val navScale by animateFloatAsState(if (pressed) .88f else if (selected) 1.04f else 1f, tween(110, easing = FastOutSlowInEasing), label = "nav-item-scale")
+    val navScale by animateFloatAsState(if (pressed) .94f else if (selected) 1.08f else 1f, tween(180, easing = FastOutSlowInEasing), label = "nav-item-scale")
     Surface(
-        onClick = { ghostTap(context); onClick() }, interactionSource = interaction,
+        onClick = { ghostTap(context, view); onClick() }, interactionSource = interaction,
         color = if (selected) Color(0xFF302719) else Color.Transparent,
-        shape = RoundedCornerShape(14.dp), modifier = Modifier.scale(navScale)
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 14.dp, bottomEnd = 14.dp), modifier = Modifier.scale(navScale).offset(y = if (selected) (-5).dp else 0.dp)
     ) {
         Column(
             Modifier.width(76.dp).padding(vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Icon(icon, contentDescription = label, tint = if (selected) GoldBright else Muted)
+            Box(Modifier.size(if (selected) 42.dp else 36.dp).clip(CircleShape).background(if (selected) Brush.verticalGradient(listOf(Color(0xFF594321), Color(0xFF302719))) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = label, tint = if (selected) GoldBright else Muted, modifier = Modifier.size(if (selected) 27.dp else 23.dp))
+            }
             Text(label, color = if (selected) GoldBright else Muted, fontSize = 10.sp)
         }
     }
 }
 
 
+
+@Composable
+private fun PinSlots(pin: String, onPinChange: (String) -> Unit, enabled: Boolean) {
+    BasicTextField(
+        value = pin, onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) onPinChange(it) },
+        enabled = enabled, modifier = Modifier.fillMaxWidth().height(58.dp), singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        textStyle = TextStyle(color = Color.Transparent), cursorBrush = SolidColor(Color.Transparent),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(6) { index ->
+                        val filled = index < pin.length
+                        Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (filled) Color(0xFF292316) else Color(0xFF101216))
+                            .border(1.dp, if (filled) Gold.copy(alpha = .85f) else Gold.copy(alpha = .28f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Text(if (filled) "•" else "", color = GoldBright, fontSize = 24.sp)
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Color.Transparent)) { inner() }
+            }
+        }
+    )
+}
+
+@Composable
+private fun PinOpeningAnimation(step: Int, keyEntering: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            repeat(6) { index ->
+                val done = index < step
+                val angle by animateFloatAsState(if (done) 180f else 0f, tween(280, easing = FastOutSlowInEasing), label = "pin-flip-$index")
+                Box(Modifier.size(36.dp).graphicsLayer { rotationY = angle; cameraDistance = 12f * density }
+                    .clip(RoundedCornerShape(9.dp)).background(if (done) Color(0xFF164D35) else Color(0xFF17191E))
+                    .border(1.dp, if (done) Color(0xFF4BE09A) else Gold.copy(alpha = .25f), RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Text(if (done) "✓" else "•", color = if (done) Color(0xFF75F0B1) else Gold, fontSize = 17.sp)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(38.dp), contentAlignment = Alignment.Center) {
+            Icon(if (keyEntering) Icons.Outlined.LockOpen else Icons.Outlined.Key, null,
+                tint = if (keyEntering) Color(0xFF75F0B1) else GoldBright,
+                modifier = Modifier.size(28.dp).offset(x = if (keyEntering) 0.dp else (-72).dp))
+        }
+    }
+}
+
+@Composable
+private fun AnimatedSecret(text: String, visible: Boolean) {
+    var revealed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(visible, text) {
+        if (visible) { revealed = 0; for (i in 1..text.length) { delay(38); revealed = i } }
+        else { for (i in revealed downTo 0) { revealed = i; delay(18) } }
+    }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        val count = if (visible) text.length else 12
+        repeat(count) { index ->
+            val showChar = visible && index < revealed && index < text.length
+            val angle by animateFloatAsState(if (showChar) 180f else 0f, tween(220, easing = FastOutSlowInEasing), label = "secret-char-$index")
+            Text(if (showChar) text[index].toString() else "•",
+                color = if (showChar) GoldBright else Color.White, fontSize = 15.sp,
+                modifier = Modifier.graphicsLayer { rotationY = angle; scaleX = if (angle > 90f) -1f else 1f })
+        }
+    }
+}
+
+
 @Suppress("DEPRECATION")
-private fun ghostTap(context: Context) {
+private fun ghostTap(context: Context, view: android.view.View? = null) {
     try {
+        view?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else {
             context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
         if (vibrator.hasVibrator()) {
-            vibrator.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrator.vibrate(VibrationEffect.createOneShot(38L, 180))
         }
     } catch (_: Exception) {
         // Haptics are optional; a disabled or unavailable vibrator must not affect clicks.
